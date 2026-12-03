@@ -102,9 +102,14 @@ export default function EventCard({
               🏛️ 文化部同步
             </span>
           )}
-          {event.sourceType === 'department_store' && (
-            <span className="dept-badge-chip" title="全台各大百貨商場最新快閃特展">
-              🛍️ 百貨特展快閃
+          {(event.sourceType === 'accupass' || event.sourceType === 'kktix') && (
+            <span className="culture-badge-chip" title="每日自動同步自售票報名平台">
+              🔄 {event.sourceType === 'accupass' ? 'Accupass' : 'KKTIX'} 自動同步
+            </span>
+          )}
+          {event.sourceType === 'manual' && (
+            <span className="dept-badge-chip" title="依官方公告手動整理，非自動同步">
+              ✍️ 手動整理
             </span>
           )}
         </div>

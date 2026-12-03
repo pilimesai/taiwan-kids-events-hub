@@ -2,6 +2,7 @@ import https from 'https';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { syncPlatformEvents } from './syncPlatformEvents.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -260,7 +261,29 @@ export async function syncCultureEvents() {
 
   console.log(`✅ 親子精選活動處理完成，共萃取 ${processedEvents.length} 筆文化部活動！`);
 
-  // 加入全台各縣市政府觀光節慶、城市特色活動與市政童樂盛典 Feed
+  // 讀取上次同步的資料（供 Accupass 快取與平台暫時異常時沿用）
+  const publicDir = path.resolve(__dirname, '../public/data');
+  const srcDir = path.resolve(__dirname, '../src/data');
+  const srcFile = path.join(srcDir, 'cultureEvents.json');
+  let previousEvents = [];
+  try {
+    if (fs.existsSync(srcFile)) {
+      previousEvents = JSON.parse(fs.readFileSync(srcFile, 'utf-8'));
+    }
+  } catch {
+    previousEvents = [];
+  }
+
+  // 同步 Accupass 活力報名網與 KKTIX 親子活動
+  console.log('🔄 開始同步 Accupass / KKTIX 售票報名平台親子活動...');
+  let platformEvents = [];
+  try {
+    platformEvents = await syncPlatformEvents(todayStr, previousEvents);
+  } catch (err) {
+    console.warn('同步售票平台活動失敗:', err.message);
+  }
+
+  // 加入手動整理且附官方公告連結的活動（非自動同步）
   let municipalEvents = [];
   try {
     const muniModule = await import('../src/data/municipalFestivalsFeed.js');
@@ -269,38 +292,28 @@ export async function syncCultureEvents() {
       const end = e.eventEndDate || e.eventStartDate;
       return !end || end >= todayStr;
     });
-    console.log(`🏛️ 已成功納入全台各縣市政府觀光與地方節慶活動: ${municipalEvents.length} 檔！`);
+    console.log(`✍️ 手動整理清單（附官方公告）：${municipalEvents.length} 檔`);
   } catch (err) {
-    console.warn('載入地方政府活動失敗:', err.message);
+    console.warn('載入手動整理清單失敗:', err.message);
   }
 
-  // 加入全台各大百貨商場最新特展與快閃活動（過濾已過期）
-  let deptEvents = [];
-  try {
-    const deptModule = await import('../src/data/departmentStoreEvents.js');
-    const rawDeptEvents = deptModule.DEPARTMENT_STORE_EVENTS || [];
-    deptEvents = rawDeptEvents.filter(e => {
-      const end = e.eventEndDate || e.eventStartDate;
-      return !end || end >= todayStr;
-    });
-    console.log(`🛍️ 已成功納入全台各大百貨商場活動: ${deptEvents.length} 檔！`);
-  } catch (err) {
-    console.warn('載入百貨商場活動失敗:', err.message);
-  }
-
-  const allCombined = [...municipalEvents, ...deptEvents, ...processedEvents].filter(e => {
+  // 合併所有來源（去重標題並排除過期）
+  const mergedTitles = new Set();
+  const allCombined = [];
+  for (const e of [...municipalEvents, ...platformEvents, ...processedEvents]) {
     const end = e.eventEndDate || e.eventStartDate;
-    return !end || end >= todayStr;
-  });
+    if (end && end < todayStr) continue;
+    const key = (e.title || '').trim().toLowerCase();
+    if (!key || mergedTitles.has(key)) continue;
+    mergedTitles.add(key);
+    allCombined.push(e);
+  }
 
   // 儲存至 public/data/cultureEvents.json 與 src/data/cultureEvents.json
-  const publicDir = path.resolve(__dirname, '../public/data');
-  const srcDir = path.resolve(__dirname, '../src/data');
   if (!fs.existsSync(publicDir)) fs.mkdirSync(publicDir, { recursive: true });
   if (!fs.existsSync(srcDir)) fs.mkdirSync(srcDir, { recursive: true });
 
   const publicFile = path.join(publicDir, 'cultureEvents.json');
-  const srcFile = path.join(srcDir, 'cultureEvents.json');
   const jsonContent = JSON.stringify(allCombined, null, 2);
 
   fs.writeFileSync(publicFile, jsonContent, 'utf-8');

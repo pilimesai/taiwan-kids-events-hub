@@ -145,9 +145,14 @@ export default function EventModal({
                 🏛️ 文化部即時開放資料
               </span>
             )}
-            {event.sourceType === 'department_store' && (
-              <span className="modal-dept-chip" title="全台各大百貨商場最新親子特展快訊">
-                🛍️ 各大百貨商場特展快閃
+            {(event.sourceType === 'accupass' || event.sourceType === 'kktix') && (
+              <span className="modal-culture-chip" title="每日自動同步自售票報名平台">
+                🔄 {event.sourceType === 'accupass' ? 'Accupass 活力報名網' : 'KKTIX'}（每日自動同步）
+              </span>
+            )}
+            {event.sourceType === 'manual' && (
+              <span className="modal-dept-chip" title="依官方公告手動整理，非自動同步">
+                ✍️ 手動整理（依官方公告，非自動同步）
               </span>
             )}
           </div>

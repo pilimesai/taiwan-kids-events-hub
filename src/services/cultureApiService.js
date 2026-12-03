@@ -2,7 +2,6 @@
  * 全台親子活動即時搜尋與同步服務 (文化部 iCulture 開放資料 + 全台各縣市觀光節慶 Feed + 全台各大百貨商場特展)
  */
 import staticCultureEvents from '../data/cultureEvents.json';
-import { DEPARTMENT_STORE_EVENTS } from '../data/departmentStoreEvents.js';
 import { MUNICIPAL_FESTIVALS_FEED } from '../data/municipalFestivalsFeed.js';
 
 const COUNTIES = [
@@ -107,44 +106,62 @@ export function isEventExpired(event, todayStr = getTodayDateStr()) {
 /**
  * 同步取得初始活動資料 (0ms 零延遲，靜態打包導入 + localStorage 快取優先，自動濾除過期活動)
  */
-export function getInitialCultureEvents() {
+const CACHE_KEY = 'tw_kids_culture_cache_v2';
+const ALLOWED_SOURCES = new Set(['culture_tw', 'accupass', 'kktix', 'manual']);
+
+// 合併多個活動清單：前面的清單優先（同 id 以前者為準），並移除過期與來源不明的資料
+function mergeById(...lists) {
   const todayStr = getTodayDateStr();
-  let baseEvents = [];
+  const map = new Map();
+  for (const list of lists) {
+    for (const e of list || []) {
+      if (!e || !e.id || map.has(e.id)) continue;
+      if (!ALLOWED_SOURCES.has(e.sourceType)) continue;
+      if (isEventExpired(e, todayStr)) continue;
+      map.set(e.id, e);
+    }
+  }
+  return [...map.values()];
+}
+
+function saveCache(events) {
   try {
-    const cached = localStorage.getItem('tw_kids_culture_cache');
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ timestamp: Date.now(), events }));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/**
+ * 初始活動資料：以打包進來的最新資料為準，再補上瀏覽器上次即時同步到的文化部活動。
+ */
+export function getInitialCultureEvents() {
+  let cachedEvents = [];
+  try {
+    localStorage.removeItem('tw_kids_culture_cache'); // 舊版快取含未核實資料，直接清除
+    const cached = localStorage.getItem(CACHE_KEY);
     if (cached) {
       const parsed = JSON.parse(cached);
-      if (Array.isArray(parsed.events) && parsed.events.length > 0) {
-        baseEvents = parsed.events.filter(e => !isEventExpired(e, todayStr));
-      }
+      if (Array.isArray(parsed.events)) cachedEvents = parsed.events;
     }
   } catch (e) {
     console.warn('讀取本地快取失敗:', e);
   }
-
-  // 確保靜態資料庫（含最新各縣市節慶 Feed、文創特展與商場特展）完整合併，防止快取遺漏新活動
   const staticList = Array.isArray(staticCultureEvents) ? staticCultureEvents : [];
-  const validStatic = staticList.filter(e => !isEventExpired(e, todayStr));
-  const validMuni = (MUNICIPAL_FESTIVALS_FEED || []).filter(e => !isEventExpired(e, todayStr));
-  const validDept = (DEPARTMENT_STORE_EVENTS || []).filter(e => !isEventExpired(e, todayStr));
+  return mergeById(MUNICIPAL_FESTIVALS_FEED, staticList, cachedEvents);
+}
 
-  const existingIds = new Set(baseEvents.map(e => e.id));
-  const newlyAdded = [...validMuni, ...validDept, ...validStatic].filter(e => !existingIds.has(e.id));
-  const merged = [...baseEvents, ...newlyAdded];
-
-  // 若有合併新活動，自動寫回本地快取以加速後續檢索
-  if (newlyAdded.length > 0 && typeof localStorage !== 'undefined') {
-    try {
-      localStorage.setItem('tw_kids_culture_cache', JSON.stringify({
-        timestamp: Date.now(),
-        events: merged
-      }));
-    } catch {
-      // ignore storage errors
-    }
+// 讀取網站上最新部署的活動資料（GitHub Actions 每日更新，含 Accupass / KKTIX）
+async function fetchPublishedEvents() {
+  try {
+    const base = (import.meta.env && import.meta.env.BASE_URL) || '/';
+    const res = await fetch(`${base}data/cultureEvents.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
   }
-
-  return merged;
 }
 
 /**
@@ -310,31 +327,16 @@ export async function fetchLiveCultureEvents() {
       }
     }
 
-    // 將全台各縣市政府觀光節慶 Feed 與各大百貨商場活動合併（排除過期）
-    const todayStr = getTodayDateStr();
-    const validMuniEvents = (MUNICIPAL_FESTIVALS_FEED || []).filter(e => !isEventExpired(e, todayStr));
-    const validDeptEvents = (DEPARTMENT_STORE_EVENTS || []).filter(e => !isEventExpired(e, todayStr));
-    const allCombined = [...validMuniEvents, ...validDeptEvents, ...processed].filter(e => !isEventExpired(e, todayStr));
-
-    if (allCombined.length > 0) {
-      try {
-        localStorage.setItem('tw_kids_culture_cache', JSON.stringify({
-          timestamp: Date.now(),
-          events: allCombined
-        }));
-      } catch (e) {
-        console.warn('快取寫入 localStorage 失敗:', e);
-      }
-    }
-
+    // 合併：網站最新部署資料（含 Accupass / KKTIX）+ 文化部即時資料 + 手動整理清單
+    const published = await fetchPublishedEvents();
+    const staticList = Array.isArray(staticCultureEvents) ? staticCultureEvents : [];
+    const allCombined = mergeById(MUNICIPAL_FESTIVALS_FEED, published, processed, staticList);
+    if (allCombined.length > 0) saveCache(allCombined);
     return allCombined;
   } catch (err) {
     console.error('線上尋找最新活動失敗:', err);
-    const todayStr = getTodayDateStr();
-    const validMuni = (MUNICIPAL_FESTIVALS_FEED || []).filter(e => !isEventExpired(e, todayStr));
-    const validDept = (DEPARTMENT_STORE_EVENTS || []).filter(e => !isEventExpired(e, todayStr));
-    const validStatic = (staticCultureEvents || []).filter(e => !isEventExpired(e, todayStr));
-    return [...validMuni, ...validDept, ...validStatic];
+    const staticList = Array.isArray(staticCultureEvents) ? staticCultureEvents : [];
+    return mergeById(MUNICIPAL_FESTIVALS_FEED, staticList);
   }
 }
 
@@ -350,7 +352,6 @@ export function searchAllEventsLive(query = '', currentEvents = []) {
   // 匯整全台所有潛在資料庫與即時 Feed
   const allSources = [
     ...(MUNICIPAL_FESTIVALS_FEED || []),
-    ...(DEPARTMENT_STORE_EVENTS || []),
     ...(staticCultureEvents || []),
     ...currentEvents
   ].filter(e => !isEventExpired(e, todayStr));
@@ -417,14 +418,11 @@ export function mergeEvents(mockEvents = [], cultureEvents = [], dataSource = 'a
   }
 
   // 依來源進一步篩選
-  if (dataSource === 'curated') {
-    return list.filter(e => e.id.startsWith('evt-'));
+  if (dataSource === 'manual') {
+    return list.filter(e => e.sourceType === 'manual');
   }
-  if (dataSource === 'department') {
-    return list.filter(e => e.category === 'department_store' || e.sourceType === 'department_store');
-  }
-  if (dataSource === 'municipal') {
-    return list.filter(e => e.sourceType === 'municipal_feed' || e.category === 'government');
+  if (dataSource === 'platform') {
+    return list.filter(e => e.sourceType === 'accupass' || e.sourceType === 'kktix');
   }
   if (dataSource === 'culture') {
     return list.filter(e => e.sourceType === 'culture_tw');

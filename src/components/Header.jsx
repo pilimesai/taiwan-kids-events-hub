@@ -73,9 +73,9 @@ export default function Header({
                   <Calendar size={11} />
                   未來 2 個月
                 </span>
-                <span className="brand-pill-live" title="已串接全台各大百貨商場與文化部最新活動即時更新">
+                <span className="brand-pill-live" title="每日自動同步文化部 iCulture、Accupass 與 KKTIX 親子活動">
                   <Radio size={10} className="radio-pulse-icon" />
-                  各大百貨 ‧ 文化部即時更新
+                  文化部 ‧ Accupass ‧ KKTIX 自動同步
                 </span>
               </div>
               <p className="brand-subtitle">
@@ -91,7 +91,7 @@ export default function Header({
                 className={`btn-sync-culture ${isSyncing ? 'syncing' : ''}`}
                 onClick={onSyncCulture}
                 disabled={isSyncing}
-                title="即時搜尋全台各大百貨商場、文化部與兒童劇團最新親子活動"
+                title="即時同步文化部開放資料並載入最新 Accupass / KKTIX 活動"
               >
                 <Compass size={14} className={isSyncing ? 'spin-icon' : ''} />
                 <span className="btn-label-text">{isSyncing ? '搜尋新活動中...' : '尋找新活動'}</span>

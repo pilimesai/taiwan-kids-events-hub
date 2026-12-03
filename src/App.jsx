@@ -76,9 +76,9 @@ export default function App() {
   const [favorites, setFavorites] = useState(() => {
     try {
       const saved = localStorage.getItem('tw_kids_events_favs');
-      return saved ? JSON.parse(saved) : ['evt-01', 'evt-06'];
+      return saved ? JSON.parse(saved) : [];
     } catch {
-      return ['evt-01', 'evt-06'];
+      return [];
     }
   });
 
@@ -101,12 +101,12 @@ export default function App() {
     );
   };
 
-  // 即時連線尋找全台最新活動 (文化部 API + 全台各縣市政府觀光節慶 Feed + 各大百貨商場)
+  // 即時連線尋找全台最新活動 (文化部 API 即時抓取 + 每日同步之 Accupass / KKTIX 資料)
   const handleFindNewEvents = async () => {
     setIsSyncing(true);
     setSyncToast({
       type: 'info',
-      message: '正在為您跨來源連線文化部、各縣市政府觀光節慶與各大百貨商場，搜尋最新親子活動...'
+      message: '正在即時同步文化部 iCulture 與最新已排程更新之 Accupass / KKTIX 活動...'
     });
     try {
       const fresh = await fetchLiveCultureEvents();
@@ -114,7 +114,7 @@ export default function App() {
         setCultureEvents(fresh);
         setSyncToast({
           type: 'success',
-          message: `🎉 尋找完成！已成功整合更新 ${fresh.length} 檔最新活動（含地方觀光光影節、童樂會、商場帶動唱與藝文開放資料）！`
+          message: `🎉 更新完成！目前共整合 ${fresh.length} 檔未過期活動（文化部即時資料 + Accupass / KKTIX 每日自動同步 + 手動整理）。`
         });
       } else {
         setSyncToast({
