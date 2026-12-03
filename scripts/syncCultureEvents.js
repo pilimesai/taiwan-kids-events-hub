@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { syncPlatformEvents } from './syncPlatformEvents.js';
+import { syncMunicipalRssEvents } from './syncMunicipalRss.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -274,6 +275,16 @@ export async function syncCultureEvents() {
     previousEvents = [];
   }
 
+  // 同步各縣市政府官網 / 文化局 RSS 活動公告
+  console.log('🔄 開始同步各縣市政府官網 RSS 活動公告...');
+  let municipalRssEvents = [];
+  try {
+    municipalRssEvents = await syncMunicipalRssEvents(todayStr, previousEvents);
+    console.log(`🏛️ 各縣市政府官網 RSS 活動：${municipalRssEvents.length} 檔`);
+  } catch (err) {
+    console.warn('同步縣市政府 RSS 活動失敗:', err.message);
+  }
+
   // 同步 Accupass 活力報名網與 KKTIX 親子活動
   console.log('🔄 開始同步 Accupass / KKTIX 售票報名平台親子活動...');
   let platformEvents = [];
@@ -300,7 +311,7 @@ export async function syncCultureEvents() {
   // 合併所有來源（去重標題並排除過期）
   const mergedTitles = new Set();
   const allCombined = [];
-  for (const e of [...municipalEvents, ...platformEvents, ...processedEvents]) {
+  for (const e of [...municipalRssEvents, ...municipalEvents, ...platformEvents, ...processedEvents]) {
     const end = e.eventEndDate || e.eventStartDate;
     if (end && end < todayStr) continue;
     const key = (e.title || '').trim().toLowerCase();

@@ -228,7 +228,8 @@ export default function FilterBar({
               className="condition-select highlight-source"
             >
               <option value="all">🌟 全部來源</option>
-              <option value="culture">🔄 文化部 iCulture（自動同步）</option>
+              <option value="municipal_rss">🏛️ 各縣市政府官網 RSS（自動同步）</option>
+              <option value="culture">🏛️ 文化部 iCulture（自動同步）</option>
               <option value="platform">🔄 Accupass / KKTIX 售票報名平台（自動同步）</option>
               <option value="manual">✍️ 手動整理（依官方公告）</option>
             </select>

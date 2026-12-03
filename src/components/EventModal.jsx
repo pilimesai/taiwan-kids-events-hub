@@ -145,6 +145,11 @@ export default function EventModal({
                 🏛️ 文化部即時開放資料
               </span>
             )}
+            {event.sourceType === 'municipal_rss' && (
+              <span className="modal-culture-chip" title="每日自動同步自各縣市政府官網 RSS">
+                🏛️ {event.sourceWebName || '縣市政府官網 RSS'}（每日自動同步）
+              </span>
+            )}
             {(event.sourceType === 'accupass' || event.sourceType === 'kktix') && (
               <span className="modal-culture-chip" title="每日自動同步自售票報名平台">
                 🔄 {event.sourceType === 'accupass' ? 'Accupass 活力報名網' : 'KKTIX'}（每日自動同步）

@@ -73,9 +73,9 @@ export default function Header({
                   <Calendar size={11} />
                   未來 2 個月
                 </span>
-                <span className="brand-pill-live" title="每日自動同步文化部 iCulture、Accupass 與 KKTIX 親子活動">
+                <span className="brand-pill-live" title="每日自動同步文化部 iCulture、各縣市政府官網 RSS、Accupass 與 KKTIX 親子活動">
                   <Radio size={10} className="radio-pulse-icon" />
-                  文化部 ‧ Accupass ‧ KKTIX 自動同步
+                  文化部 ‧ 縣市政府 ‧ Accupass ‧ KKTIX 自動同步
                 </span>
               </div>
               <p className="brand-subtitle">

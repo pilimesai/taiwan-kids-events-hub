@@ -102,6 +102,11 @@ export default function EventCard({
               🏛️ 文化部同步
             </span>
           )}
+          {event.sourceType === 'municipal_rss' && (
+            <span className="culture-badge-chip" title="每日自動同步自各縣市政府官網 RSS">
+              🏛️ 縣市政府自動同步
+            </span>
+          )}
           {(event.sourceType === 'accupass' || event.sourceType === 'kktix') && (
             <span className="culture-badge-chip" title="每日自動同步自售票報名平台">
               🔄 {event.sourceType === 'accupass' ? 'Accupass' : 'KKTIX'} 自動同步

@@ -107,7 +107,7 @@ export function isEventExpired(event, todayStr = getTodayDateStr()) {
  * 同步取得初始活動資料 (0ms 零延遲，靜態打包導入 + localStorage 快取優先，自動濾除過期活動)
  */
 const CACHE_KEY = 'tw_kids_culture_cache_v2';
-const ALLOWED_SOURCES = new Set(['culture_tw', 'accupass', 'kktix', 'manual']);
+const ALLOWED_SOURCES = new Set(['culture_tw', 'municipal_rss', 'accupass', 'kktix', 'manual']);
 
 // 合併多個活動清單：前面的清單優先（同 id 以前者為準），並移除過期與來源不明的資料
 function mergeById(...lists) {
@@ -420,6 +420,9 @@ export function mergeEvents(mockEvents = [], cultureEvents = [], dataSource = 'a
   // 依來源進一步篩選
   if (dataSource === 'manual') {
     return list.filter(e => e.sourceType === 'manual');
+  }
+  if (dataSource === 'municipal_rss') {
+    return list.filter(e => e.sourceType === 'municipal_rss');
   }
   if (dataSource === 'platform') {
     return list.filter(e => e.sourceType === 'accupass' || e.sourceType === 'kktix');
